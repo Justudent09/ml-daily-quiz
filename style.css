@@ -144,3 +144,18 @@ h1 { font-size: 24px; } h2 { font-size: 19px; } h3 { font-size: 16px; }
 .mainbar button { display: block; width: 100%; max-width: 640px; margin: 0 auto; padding: 14px; border-radius: 12px; background: var(--btn); color: var(--btn-text); font-weight: 600; font-size: 16px; box-shadow: var(--shadow); }
 .mainbar button:active { opacity: .85; }
 .tg-native .mainbar { display: none; }
+
+/* ---- формулы (KaTeX) ---- */
+.katex { font-size: 1.05em; }
+.katex-display { margin: .5em 0; overflow-x: auto; overflow-y: hidden; padding: 2px 0; -webkit-overflow-scrolling: touch; }
+.qtext .katex { font-size: 1.08em; }
+.opt .t { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; padding: 3px 0; }
+.opt .t .katex-display { margin: .3em 0; text-align: left; }
+.explain, .qtext, .tb, .quote { overflow-wrap: anywhere; }
+.explain .etext { overflow-x: auto; overflow-y: hidden; }
+.explain .src { margin-top: 8px; font-size: 12px; color: var(--hint); }
+.explain .src.extra { color: #b8860b; }
+.chip.warn { margin-left: 6px; background: rgba(255,170,0,.18); color: #b8860b; }
+.katex-error { color: var(--bad); }
+.opt .t { min-width: 0; flex: 1; }
+.qtext { overflow-x: auto; overflow-y: hidden; padding: 4px 0; margin-top: -4px; }

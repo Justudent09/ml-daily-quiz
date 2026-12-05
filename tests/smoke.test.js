@@ -39,7 +39,7 @@ async function open(srv, cloud, calls, preLocal) {
   const errors = [];
   const dom = await JSDOM.fromURL(url, {
     runScripts: 'dangerously', pretendToBeVisual: true,
-    resources: new (class extends ResourceLoader { fetch(u, o) { return u.includes('telegram.org') ? Promise.resolve(Buffer.from('')) : super.fetch(u, o); } })(),
+    resources: new (class extends ResourceLoader { fetch(u, o) { return (u.includes('telegram.org') || u.includes('jsdelivr')) ? Promise.resolve(Buffer.from('')) : super.fetch(u, o); } })(),
     beforeParse(w) {
       w.Telegram = { WebApp: mockTelegram(cloud, calls) };
       w.fetch = (u, o) => require('node:http') && fetch(new URL(u, url), o);
@@ -133,7 +133,7 @@ test('мини-приложение работает в обычном брау�
   const srv = await serve(), url = 'http://localhost:' + srv.address().port + '/', errors = [];
   const dom = await JSDOM.fromURL(url, {
     runScripts: 'dangerously', pretendToBeVisual: true,
-    resources: new (class extends ResourceLoader { fetch(u, o) { return u.includes('telegram.org') ? Promise.resolve(Buffer.from('')) : super.fetch(u, o); } })(),
+    resources: new (class extends ResourceLoader { fetch(u, o) { return (u.includes('telegram.org') || u.includes('jsdelivr')) ? Promise.resolve(Buffer.from('')) : super.fetch(u, o); } })(),
     beforeParse(w) { w.fetch = (u, o) => fetch(new URL(u, url), o); w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {}; w.addEventListener('error', e => errors.push(e.message)); }
   });
   const w = dom.window, d = w.document;

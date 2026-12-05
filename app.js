@@ -121,7 +121,13 @@
     return '<div class="topbar">' + (!inTg && stack.length > 1 ? '<button class="back" data-act="back" aria-label="Назад">‹</button>' : '') +
       '<div class="title">' + esc(title) + '</div>' + (right ? '<div class="count">' + right + '</div>' : '') + '</div>';
   }
-  function put(html) { $app.innerHTML = '<div class="screen">' + html + '</div>'; }
+  // формулы: KaTeX (auto-render) подключается из CDN; $...$ — строчные, $$...$$ — выносные
+  var MATH_OPTS = { delimiters: [{ left: '$$', right: '$$', display: true }, { left: '$', right: '$', display: false }], throwOnError: false, strict: false };
+  function typeset(el) {
+    try { if (window.renderMathInElement) window.renderMathInElement(el || $app, MATH_OPTS); } catch (e) {}
+  }
+  window.addEventListener('load', function () { if ($app.textContent.indexOf('$') >= 0) typeset($app); }); // если KaTeX догрузился после первого рендера
+  function put(html) { $app.innerHTML = '<div class="screen">' + html + '</div>'; typeset($app); }
 
   /* ---------- экраны ---------- */
   var screens = {};
@@ -241,7 +247,7 @@
       return '<button class="opt" data-act="answer" data-i="' + i + '" style="animation-delay:' + (i * 40) + 'ms"><span class="l">' + 'ABCD'[i] + '</span><span class="t">' + esc(o) + '</span></button>';
     }).join('');
     put(topbar(title, (session.idx + 1) + ' / ' + n) + '<div class="bar quizbar"><i style="width:' + Math.round(session.idx / n * 100) + '%"></i></div>' +
-      '<div class="chip">' + tp.icon + ' ' + esc(tp.title) + '</div><div class="qtext">' + esc(q.q) + '</div><div class="opts">' + opts + '</div><div id="fb"></div>');
+      '<div class="chip">' + tp.icon + ' ' + esc(tp.title) + '</div>' + (q.x ? '<div class="chip warn">вне лекций</div>' : '') + '<div class="qtext">' + esc(q.q) + '</div><div class="opts">' + opts + '</div><div id="fb"></div>');
     session.picked = null; session.lock = false;
   };
 
@@ -267,7 +273,10 @@
       else if (k === i) btns[k].classList.add('wrong');
       else btns[k].classList.add('dim');
     }
-    document.getElementById('fb').innerHTML = '<div class="explain ' + (ok ? 'ok' : 'bad') + '"><div class="verdict">' + (ok ? '✓ Верно!' : '✗ Неверно') + '</div>' + esc(q.e) + '</div>';
+    var src = q.x ? '<div class="src extra">вне лекций: тема не разобрана в ваших лекциях, вопрос по стандартному курсу</div>' : q.s ? '<div class="src">📖 ' + esc(q.s) + '</div>' : '';
+    var fbEl = document.getElementById('fb');
+    fbEl.innerHTML = '<div class="explain ' + (ok ? 'ok' : 'bad') + '"><div class="verdict">' + (ok ? '✓ Верно!' : '✗ Неверно') + '</div><div class="etext">' + esc(q.e).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>') + '</div>' + src + '</div>';
+    typeset(fbEl);
     var last = session.idx + 1 >= session.ids.length;
     setMain(last ? 'Завершить' : 'Далее →', next);
     var fb = document.getElementById('fb'); if (fb && fb.scrollIntoView) setTimeout(function () { try { fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }, 60);
@@ -343,7 +352,7 @@
   function boot() {
     $app.innerHTML = '<div class="boot">Загрузка…</div>';
     Promise.all([
-      fetch('questions.json?v=1', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+      fetch('questions.json?v=2', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
       loadState()
     ]).then(function (res) {
       DATA = res[0]; state = res[1]; BY_ID = {};

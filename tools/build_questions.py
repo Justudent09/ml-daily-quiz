@@ -31,22 +31,33 @@ for t in src:
     topics.append({"id": t["id"], "part": t["part"], "title": SHORT[t["id"]], "icon": ICON[t["id"]], "exam": t["exam"]})
 assert set(Q) == {t["id"] for t in topics}, (set(Q) ^ {t["id"] for t in topics})
 
+legacy = json.load(open(os.path.join(here, "legacy_ids.json")))   # прежние id вопросов частей 2-3 (прогресс сохраняется)
 questions, n = [], 0
 for tid in sorted(Q):
-    for (q, ok, wrong, expl) in Q[tid]:
+    for k, item in enumerate(Q[tid]):
         n += 1
+        q, ok, wrong, expl = item[:4]
+        ref = item[4] if len(item) > 4 else ""
         assert len(wrong) == 3, q
         opts = [ok] + list(wrong)
         assert len(set(opts)) == 4, q
         rng = random.Random(n * 7919 + tid)
         rng.shuffle(opts)
-        questions.append({"id": "q%03d" % n, "t": tid, "q": q, "o": opts, "a": opts.index(ok), "e": expl})
+        if tid >= 10:
+            ids = legacy.get(str(tid), [])
+            qid = ids[k] if k < len(ids) else "x%03d" % n   # старые id сохраняем по порядку внутри темы
+        else:
+            qid = "m%03d" % n                                  # часть 1 переписана по лекциям: новые id
+        d = {"id": qid, "t": tid, "q": q, "o": opts, "a": opts.index(ok), "e": expl}
+        if ref == "extra": d["x"] = 1
+        elif ref: d["s"] = ref
+        questions.append(d)
 
 out = {
   "version": 1,
   "title": "Введение в машинное обучение 2",
   "source": "https://machine-learning-basics-2-aafc80.gitlab.io/0.tests/q.html",
-  "note": "Страница-источник содержит список из 29 экзаменационных тем, готовых тестовых вопросов на сайте нет. Вопросы и пояснения составлены по этим темам и материалам курса.",
+  "note": "Источник — список из 29 экзаменационных тем. Готовых тестов на сайте нет. Вопросы части 1 составлены по лекциям пользователя (PDF); вопросы с пометкой x — вне лекций. Вопросы частей 2–3 — по материалам сайта курса.",
   "parts": [{"id": k, "title": v} for k, v in PARTS.items()],
   "topics": topics,
   "questions": questions,
