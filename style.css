@@ -1,3 +1,20 @@
+
+/* ---- безопасные зоны (полноэкранный режим Telegram 8.0+): вырез/статус-бар + плавающие кнопки «Закрыть»/«⋯» ---- */
+:root {
+  --sa-top: max(var(--tg-safe-area-inset-top, 0px), env(safe-area-inset-top, 0px));
+  --csa-top: var(--tg-content-safe-area-inset-top, 0px);
+  --sa-bottom: max(var(--tg-safe-area-inset-bottom, 0px), env(safe-area-inset-bottom, 0px));
+  --csa-bottom: var(--tg-content-safe-area-inset-bottom, 0px);
+  --sa-left: max(var(--tg-safe-area-inset-left, 0px), env(safe-area-inset-left, 0px));
+  --sa-right: max(var(--tg-safe-area-inset-right, 0px), env(safe-area-inset-right, 0px));
+}
+#app {
+  padding-top: calc(14px + var(--sa-top) + var(--csa-top));
+  padding-left: calc(14px + var(--sa-left));
+  padding-right: calc(14px + var(--sa-right));
+  padding-bottom: calc(110px + var(--sa-bottom) + var(--csa-bottom));
+}
+.mainbar { padding-bottom: calc(12px + var(--sa-bottom) + var(--csa-bottom)); }
 :root {
   --bg: var(--tg-theme-bg-color, #ffffff);
   --text: var(--tg-theme-text-color, #14171a);
@@ -28,7 +45,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; padding: 0; background: var(--sec); color: var(--text); }
 body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing: antialiased; }
-#app { max-width: 640px; margin: 0 auto; padding: 14px 14px calc(110px + env(safe-area-inset-bottom)); min-height: 100vh; }
+#app { max-width: 640px; margin: 0 auto; min-height: 100vh; }
 .boot { text-align: center; color: var(--hint); padding-top: 40vh; }
 button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
 h1, h2, h3 { margin: 0; line-height: 1.2; }

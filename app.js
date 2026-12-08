@@ -333,26 +333,52 @@
   $btn.addEventListener('click', onMainClick);
 
   /* ---------- запуск ---------- */
+  var DESKTOP = { tdesktop: 1, macos: 1, web: 1, weba: 1, webk: 1, unigram: 1 };
+  function ver(v) { try { return !!(tg && tg.isVersionAtLeast && tg.isVersionAtLeast(v)); } catch (e) { return false; } }
+  function isMobileTg() { return !!tg && !DESKTOP[String(tg.platform || '').toLowerCase()]; }
+
+  // безопасные зоны: --tg-* (Telegram 8.0+) + env(safe-area-inset-*) как запасной вариант
+  function applyInsets() {
+    if (!tg) return;
+    var root = document.documentElement;
+    [['safeAreaInset', '--tg-safe-area-inset-'], ['contentSafeAreaInset', '--tg-content-safe-area-inset-']].forEach(function (pair) {
+      var o = tg[pair[0]];
+      if (!o) return;
+      ['top', 'bottom', 'left', 'right'].forEach(function (k) { if (typeof o[k] === 'number') root.style.setProperty(pair[1] + k, o[k] + 'px'); });
+    });
+    root.classList.toggle('tg-fullscreen', !!tg.isFullscreen);
+  }
   function applyTheme() {
     if (!inTg) return;
-    try { tg.setHeaderColor('secondary_bg_color'); tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
+    try { tg.setHeaderColor('secondary_bg_color'); } catch (e) {}
+    try { tg.setBackgroundColor('secondary_bg_color'); } catch (e) {}
+    try { if (tg.setBottomBarColor && ver('7.10')) tg.setBottomBarColor('secondary_bg_color'); } catch (e) {}
     document.documentElement.classList.add('tg-native');
+  }
+  function tryFullscreen() {
+    if (!inTg || !ver('8.0') || !isMobileTg() || !tg.requestFullscreen) return;
+    try { if (tg.isFullscreen) return; tg.requestFullscreen(); } catch (e) {}
   }
   function initTelegram() {
     if (!tg) return;
     try { tg.ready(); tg.expand(); } catch (e) {}
-    try { if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+    try { if (tg.disableVerticalSwipes && ver('7.7')) tg.disableVerticalSwipes(); } catch (e) {}
     applyTheme();
+    applyInsets();
     if (inTg) {
       try { tg.MainButton.onClick(onMainClick); } catch (e) {}
       try { tg.BackButton.onClick(function () { if (backHandler) backHandler(); }); } catch (e) {}
       try { tg.onEvent('themeChanged', applyTheme); } catch (e) {}
+      ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged'].forEach(function (ev) { try { tg.onEvent(ev, applyInsets); } catch (e) {} });
+      try { tg.onEvent('fullscreenFailed', function () { applyInsets(); }); } catch (e) {}   // UNSUPPORTED / ALREADY_FULLSCREEN — просто работаем как есть
+      try { tg.onEvent('activated', tryFullscreen); } catch (e) {}
     }
+    tryFullscreen();
   }
   function boot() {
     $app.innerHTML = '<div class="boot">Загрузка…</div>';
     Promise.all([
-      fetch('questions.json?v=2', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
+      fetch('questions.json?v=3', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }),
       loadState()
     ]).then(function (res) {
       DATA = res[0]; state = res[1]; BY_ID = {};

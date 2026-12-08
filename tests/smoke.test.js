@@ -34,7 +34,7 @@ function mockTelegram(cloud, calls) {
   };
 }
 
-async function open(srv, cloud, calls, preLocal) {
+async function open(srv, cloud, calls, preLocal, tune) {
   const url = 'http://localhost:' + srv.address().port + '/';
   const errors = [];
   const dom = await JSDOM.fromURL(url, {
@@ -42,6 +42,7 @@ async function open(srv, cloud, calls, preLocal) {
     resources: new (class extends ResourceLoader { fetch(u, o) { return (u.includes('telegram.org') || u.includes('jsdelivr')) ? Promise.resolve(Buffer.from('')) : super.fetch(u, o); } })(),
     beforeParse(w) {
       w.Telegram = { WebApp: mockTelegram(cloud, calls) };
+      if (tune) tune(w.Telegram.WebApp);
       w.fetch = (u, o) => require('node:http') && fetch(new URL(u, url), o);
       w.scrollTo = () => {}; w.Element.prototype.scrollIntoView = () => {};
       if (preLocal) w.localStorage.setItem('mlq_state_v1', preLocal);
@@ -148,4 +149,42 @@ test('мини-приложение работает в обычном брау�
   assert.ok(w.localStorage.getItem('mlq_state_v1'));
   assert.deepEqual(errors, []);
   w.close(); srv.close();
+});
+
+// ---- полноэкранный режим и безопасные зоны ----
+function withFullscreen(platform, version, extra) {
+  const log = { fs: 0, events: {} };
+  const tune = (tg) => {
+    tg.platform = platform;
+    tg.isVersionAtLeast = (v) => parseFloat(version) >= parseFloat(v);
+    tg.requestFullscreen = () => { log.fs++; tg.isFullscreen = true; };
+    tg.setBottomBarColor = () => {};
+    tg.safeAreaInset = { top: 47, bottom: 34, left: 0, right: 0 };
+    tg.contentSafeAreaInset = { top: 46, bottom: 0, left: 0, right: 0 };
+    tg.onEvent = (e, h) => { log.events[e] = h; };
+    if (extra) extra(tg);
+  };
+  return { log, tune };
+}
+test('полноэкранный режим: запрашивается на мобильном (8.0+), не на десктопе; отступы безопасных зон', { skip: !JSDOM && 'jsdom не установлен', timeout: 30000 }, async () => {
+  const srv = await serve();
+  for (const [platform, version, want] of [['android', '8.0', 1], ['ios', '8.0', 1], ['tdesktop', '8.0', 0], ['web', '8.0', 0], ['macos', '8.0', 0], ['android', '7.10', 0]]) {
+    const calls = { ready: 0, expand: 0, haptic: 0, cloudSet: 0, notif: [] };
+    const { log, tune } = withFullscreen(platform, version);
+    const { w, d } = await open(srv, {}, calls, null, tune);
+    assert.equal(log.fs, want, platform + ' ' + version);
+    assert.ok(log.events.fullscreenFailed && log.events.safeAreaChanged && log.events.contentSafeAreaChanged, 'подписка на события');
+    if (platform === 'android' && version === '8.0') {
+      const st = w.document.documentElement.style;
+      assert.equal(st.getPropertyValue('--tg-safe-area-inset-top'), '47px');
+      assert.equal(st.getPropertyValue('--tg-content-safe-area-inset-top'), '46px');
+      assert.equal(st.getPropertyValue('--tg-safe-area-inset-bottom'), '34px');
+      // событие об изменении безопасной зоны обновляет переменную
+      w.Telegram.WebApp.safeAreaInset.top = 0; w.Telegram.WebApp.contentSafeAreaInset.top = 20;
+      log.events.contentSafeAreaChanged();
+      assert.equal(st.getPropertyValue('--tg-content-safe-area-inset-top'), '20px');
+      log.events.fullscreenFailed({ error: 'UNSUPPORTED' }); // не должно падать
+    }
+    assert.deepEqual(w.__mlquiz && [], []);
+  }
 });

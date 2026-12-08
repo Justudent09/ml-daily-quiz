@@ -93,7 +93,7 @@ curl -s $A/setMyCommands -H 'content-type: application/json' -d '{"commands":[{"
    npm install && npm test
    git add -A && git commit -m "Обновлены вопросы" && git push
    ```
-   GitHub Pages обновится через минуту-две. Если в Telegram видна старая версия, увеличьте `?v=` у `style.css`, `logic.js`, `app.js` в `index.html` и в `fetch('questions.json?v=…')` в `app.js` (сейчас `v=2`).
+   GitHub Pages обновится через минуту-две. Если в Telegram видна старая версия, увеличьте `?v=` у `style.css`, `logic.js`, `app.js` в `index.html` и в `fetch('questions.json?v=…')` в `app.js` (сейчас `v=3`).
 
 Прогресс привязан к `id` вопроса: `m001…` — часть 1, `q…` — части 2–3 (сохранены из первой версии через `tools/legacy_ids.json`). При пересборке части 1 прежний прогресс по её вопросам сбрасывается (старые `id` исчезли), остальное не затрагивается. В частях 2–3 новые вопросы добавляйте в конец списка темы: `id` присваиваются по порядку.
 
@@ -119,3 +119,7 @@ npm install && npm test
 ## Как хранится прогресс
 
 В Telegram — `Telegram.WebApp.CloudStorage` (ключи `mlq_n`, `mlq_0…`; значения режутся на куски по 3000 символов из-за лимита 4096), доступен на всех устройствах пользователя. Копия лежит в `localStorage`; при запуске берётся более свежая версия. В обычном браузере работает только `localStorage`.
+
+## Полноэкранный режим
+
+При запуске внутри Telegram (Bot API 8.0+, только мобильные клиенты — не `tdesktop`, `macos`, `web*`) приложение вызывает `Telegram.WebApp.requestFullscreen()`, плюс `expand()` и `disableVerticalSwipes()` (7.7+). Цвета шапки, фона и нижней панели совпадают с темой (`secondary_bg_color`). Отступы под вырез экрана и плавающие кнопки «Закрыть»/«⋯» задаются через `--tg-safe-area-inset-*` и `--tg-content-safe-area-inset-*` (запасной вариант — `env(safe-area-inset-*)`); они обновляются по событиям `safeAreaChanged`, `contentSafeAreaChanged`, `fullscreenChanged`. Ошибка `fullscreenFailed` не мешает работе.
