@@ -36,16 +36,48 @@
 
 > Адрес должен быть HTTPS. GitHub Pages отдаёт HTTPS автоматически. При форке замените логин в URL на свой.
 
-### Необязательный бот (напоминания)
+## Бот и напоминания на Vercel
 
-Папка `bot/` — **необязательный** скрипт на python-telegram-bot: отвечает на `/start` кнопкой запуска и присылает ежедневное напоминание (`/remind 09:00`, `/stop`). Токен берётся только из переменной окружения `BOT_TOKEN`:
+Приложение (статика) и бот (serverless) живут в одном проекте Vercel: https://ml-daily-quiz.vercel.app. GitHub Pages тоже работает, но бот и кнопка меню указывают на Vercel.
+
+| Файл | Назначение |
+| --- | --- |
+| `api/telegram.js` | вебхук бота. Проверяет заголовок `X-Telegram-Bot-Api-Secret-Token`. Команды: `/start` (приветствие и кнопка «Открыть викторину»), `/remind` (включить ежедневное напоминание), `/stop` (выключить), `/help` |
+| `api/cron.js` | ежедневная рассылка. Вызывается Vercel Cron, защищена `Authorization: Bearer $CRON_SECRET` (`?dry=1` — только посчитать подписчиков) |
+| `api/_lib.js` | Telegram API и хранилище подписчиков |
+| `vercel.json` | cron `0 6 * * *` (06:00 UTC = **09:00 по Москве**) |
+
+**Время напоминания.** На тарифе Hobby cron запускается не чаще раза в сутки и в пределах часа от расписания, поэтому напоминание приходит около 9:00–10:00 по Москве. Своё время (`/remind 09:00`) задать нельзя: бот ответит, что время фиксированное. Для точного времени нужен Pro-план (cron раз в минуту) или внешний планировщик.
+
+**Хранилище подписчиков** — Vercel Blob (приватный store `ml-daily-subs`): один пустой объект `subs/<chat_id>` на подписчика, подписка = существование объекта. Если пользователь заблокировал бота, при рассылке подписка удаляется.
+
+### Установка с нуля
 
 ```bash
-pip install -r bot/requirements.txt
-export BOT_TOKEN="..."                # токен от @BotFather, не коммитить!
-export WEBAPP_URL="https://justudent09.github.io/ml-daily-quiz/"
-python3 bot/bot.py
+npm i -g vercel && vercel login
+vercel link --yes --project ml-daily-quiz
+vercel blob create-store ml-daily-subs --access private --yes --environment production --environment preview --environment development   # BLOB_READ_WRITE_TOKEN
+# секреты (значения не храните в репозитории; на stdin, чтобы не попасть в историю команд)
+printf '%s' "$BOT_TOKEN"        | vercel env add BOT_TOKEN production --sensitive
+openssl rand -hex 24 | tr -d '\n' | vercel env add WEBHOOK_SECRET production --sensitive   # то же значение — в setWebhook
+openssl rand -hex 24 | tr -d '\n' | vercel env add CRON_SECRET production --sensitive
+vercel deploy --prod
 ```
+
+Затем настройте Telegram (Bot API; `WEBHOOK_SECRET` — то же значение, что в Vercel):
+
+```bash
+A=https://api.telegram.org/bot$BOT_TOKEN
+curl -s $A/setWebhook -H 'content-type: application/json' -d '{"url":"https://ml-daily-quiz.vercel.app/api/telegram","secret_token":"<WEBHOOK_SECRET>","allowed_updates":["message"]}'
+curl -s $A/setChatMenuButton -H 'content-type: application/json' -d '{"menu_button":{"type":"web_app","text":"Викторина","web_app":{"url":"https://ml-daily-quiz.vercel.app/"}}}'
+curl -s $A/setMyCommands -H 'content-type: application/json' -d '{"commands":[{"command":"start","description":"Открыть викторину"},{"command":"remind","description":"Включить ежедневное напоминание"},{"command":"stop","description":"Выключить напоминания"},{"command":"help","description":"Справка"}]}'
+```
+
+Чтобы пуши в GitHub автоматически выкатывались, подключите репозиторий в Vercel: Project → Settings → Git (нужна установленная GitHub-интеграция Vercel). Иначе выкатывайте командой `vercel deploy --prod`.
+
+### Устаревший polling-бот
+
+Папка `bot/` (python-telegram-bot, long polling, `/remind HH:MM`) **устарела** и оставлена только для запуска на своём сервере. На Vercel она не используется и не публикуется (`.vercelignore`).
 
 ## Как обновить вопросы
 
@@ -73,7 +105,8 @@ logic.js                        логика: набор дня, интерва�
 questions.json                  темы и вопросы (генерируется)
 tools/                          исходники вопросов и сборщик questions.json
 tests/                          проверка вопросов, логики и дымовой тест в jsdom
-bot/                            необязательный бот
+api/                            бот на Vercel (вебхук, cron)
+bot/                            устаревший polling-бот
 ```
 
 ## Локальный запуск и тесты
